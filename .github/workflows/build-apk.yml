@@ -1,4 +1,4 @@
-name: Build Junction Overlay APK
+name: Auto Generate & Build Junction Overlay APK
 
 on:
   push:
@@ -9,9 +9,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -23,11 +20,315 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Generate Project Structure & Source Files
+        run: |
+          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/java/com/example/junctionoverlay
 
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: JunctionOverlay-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "JunctionOverlayApp"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.example.junctionoverlay"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.example.junctionoverlay"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+              <application
+                  android:allowBackup="true"
+                  android:label="3D 路牌懸浮窗"
+                  android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <service
+                      android:name=".JunctionOverlayService"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="Floating highway sign overlay synchronized with navigation notifications." />
+                  </service>
+                  <service
+                      android:name=".GoogleMapsNavListenerService"
+                      android:label="Google 導航路牌連動"
+                      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.service.notification.NotificationListenerService" />
+                      </intent-filter>
+                  </service>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/overlay_junction_216.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="216dp"
+              android:orientation="vertical"
+              android:background="#E60F172A"
+              android:padding="6dp"
+              android:elevation="12dp">
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="28dp"
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical"
+                  android:paddingHorizontal="6dp">
+                  <TextView
+                      android:id="@+id/tv_distance"
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:text="等待 Google 導航通知..."
+                      android:textColor="#38BDF8"
+                      android:textSize="13sp"
+                      android:textStyle="bold"
+                      android:singleLine="true" />
+                  <TextView
+                      android:id="@+id/tv_advice"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="即時連動中"
+                      android:textColor="#FDE047"
+                      android:textSize="12sp"
+                      android:textStyle="bold" />
+              </LinearLayout>
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:layout_weight="1"
+                  android:layout_marginVertical="4dp"
+                  android:orientation="vertical"
+                  android:gravity="center"
+                  android:background="#006B3E"
+                  android:paddingHorizontal="12dp"
+                  android:paddingVertical="8dp">
+                  <TextView
+                      android:id="@+id/tv_sign_main"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:text="目前無交流道指示"
+                      android:textColor="#FFFFFF"
+                      android:textSize="26sp"
+                      android:textStyle="bold"
+                      android:gravity="center"
+                      android:maxLines="2"
+                      android:ellipsize="end" />
+                  <TextView
+                      android:id="@+id/tv_sign_sub"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="4dp"
+                      android:text="開啟 Google 地圖導航後自動更新"
+                      android:textColor="#FEF08A"
+                      android:textSize="16sp"
+                      android:textStyle="bold"
+                      android:gravity="center"
+                      android:maxLines="1"
+                      android:ellipsize="end" />
+              </LinearLayout>
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="44dp"
+                  android:orientation="horizontal"
+                  android:weightSum="4">
+                  <TextView
+                      android:id="@+id/lane_1"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:layout_marginEnd="3dp"
+                      android:background="#1E293B"
+                      android:gravity="center"
+                      android:text="1  直行"
+                      android:textColor="#CBD5E1"
+                      android:textSize="14sp"
+                      android:textStyle="bold" />
+                  <TextView
+                      android:id="@+id/lane_2"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:layout_marginHorizontal="3dp"
+                      android:background="#1E293B"
+                      android:gravity="center"
+                      android:text="2  直行"
+                      android:textColor="#CBD5E1"
+                      android:textSize="14sp"
+                      android:textStyle="bold" />
+                  <TextView
+                      android:id="@+id/lane_3"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:layout_marginHorizontal="3dp"
+                      android:background="#1E293B"
+                      android:gravity="center"
+                      android:text="3  直・右"
+                      android:textColor="#CBD5E1"
+                      android:textSize="14sp"
+                      android:textStyle="bold" />
+                  <TextView
+                      android:id="@+id/lane_4"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:layout_marginStart="3dp"
+                      android:background="#1E293B"
+                      android:gravity="center"
+                      android:text="4  出口"
+                      android:textColor="#CBD5E1"
+                      android:textSize="14sp"
+                      android:textStyle="bold" />
+              </LinearLayout>
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/example/junctionoverlay/GoogleMapsNavListenerService.kt
+          package com.example.junctionoverlay
+
+          import android.app.Notification
+          import android.content.Intent
+          import android.service.notification.NotificationListenerService
+          import android.service.notification.StatusBarNotification
+
+          class GoogleMapsNavListenerService : NotificationListenerService() {
+              companion object {
+                  const val ACTION_NAV_UPDATE = "com.example.junctionoverlay.NAV_UPDATE"
+                  const val EXTRA_TITLE = "extra_title"
+                  const val EXTRA_TEXT = "extra_text"
+                  const val EXTRA_ACTIVE = "extra_active"
+                  private const val GMAPS_PKG = "com.google.android.apps.maps"
+              }
+
+              override fun onNotificationPosted(sbn: StatusBarNotification) {
+                  if (sbn.packageName != GMAPS_PKG) return
+                  val extras = sbn.notification.extras
+                  val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+                  val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+                  if (title.isBlank() && text.isBlank()) return
+
+                  sendBroadcast(Intent(ACTION_NAV_UPDATE).apply {
+                      setPackage(packageName)
+                      putExtra(EXTRA_TITLE, title)
+                      putExtra(EXTRA_TEXT, text)
+                      putExtra(EXTRA_ACTIVE, true)
+                  })
+              }
+
+              override fun onNotificationRemoved(sbn: StatusBarNotification) {
+                  if (sbn.packageName != GMAPS_PKG) return
+                  sendBroadcast(Intent(ACTION_NAV_UPDATE).apply {
+                      setPackage(packageName)
+                      putExtra(EXTRA_ACTIVE, false)
+                  })
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/example/junctionoverlay/JunctionOverlayService.kt
+          package com.example.junctionoverlay
+
+          import android.animation.ObjectAnimator
+          import android.animation.ValueAnimator
+          import android.app.*
+          import android.content.*
+          import android.graphics.Color
+          import android.graphics.PixelFormat
+          import android.os.IBinder
+          import android.view.*
+          import android.widget.TextView
+          import androidx.core.app.NotificationCompat
+
+          class JunctionOverlayService : Service() {
+              private lateinit var windowManager: WindowManager
+              private lateinit var overlayView: View
+              private lateinit var lanes: List<TextView>
+              private val animators = mutableListOf<ObjectAnimator>()
+
+              private val navReceiver = object : BroadcastReceiver() {
+                  override fun onReceive(context: Context?, intent: Intent?) {
+                      val active = intent?.getBooleanExtra(GoogleMapsNavListenerService.EXTRA_ACTIVE, false) ?: false
+                      if (!active) {
+                          overlayView.visibility = View.GONE
+                          return
+                      }
+                      val title = intent?.getStringExtra(GoogleMapsNavListenerService.EXTRA_TITLE).orEmpty()
+                      val text = intent?.getStringExtra(GoogleMapsNavListenerService.EXTRA_TEXT).orEmpty()
+                      updateSign(title, text)
+                  }
+              }
+
+              override fun onCreate() {
+                  super.onCreate()
+                  startForegroundNotification()
+                  init
