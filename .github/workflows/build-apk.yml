@@ -158,4 +158,20 @@ jobs:
               val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 72, 48, 48) }; val etDest = EditText(this).apply { hint = "貼上 Google 地圖分享連結或經緯度" }; val statusTv = TextView(this).apply { text = "尚未規劃路線"; setPadding(0, 12, 0, 12) }
               root.addView(Button(this).apply { text = "1. 開啟「顯示在其他應用程式上層」"; setOnClickListener { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } })
               root.addView(Button(this).apply { text = "2. 授予 GPS 定位權限"; setOnClickListener { requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 101) } })
-              root.addView(Button(this).apply { text = "3. 啟動懸浮窗服務"; setOnClickListener { if (!Settings.canDrawOverlays(context)) Toast.makeText(context, "請先開懸浮權限", Toast.LENGTH_SHORT).show() else { startForegroundService(Intent(context, JunctionOverlayService::class.java)); Toast.makeText(context, "GPS 偵測已啟動！", Toast.LENGTH_SHORT).show() } 
+              root.addView(Button(this).apply { text = "3. 啟動懸浮窗服務"; setOnClickListener { if (!Settings.canDrawOverlays(context)) Toast.makeText(context, "請先開懸浮權限", Toast.LENGTH_SHORT).show() else { startForegroundService(Intent(context, JunctionOverlayService::class.java)); Toast.makeText(context, "GPS 偵測已啟動！", Toast.LENGTH_SHORT).show() } } })
+              root.addView(Button(this).apply { text = "4. 停止服務"; setOnClickListener { stopService(Intent(context, JunctionOverlayService::class.java)) } })
+              root.addView(etDest); root.addView(statusTv); root.addView(Button(this).apply { text = "解析連結並規劃 OSRM 路線"; setOnClickListener { resolveAndRoute(etDest.text.toString().trim(), statusTv) } })
+              fun addSlider(label: String, key: String, def: Int, max: Int, min: Int = 0, unit: String = "") { val cur = sp.getInt(key, def); val tv = TextView(this).apply { text = "$label: $cur$unit"; textSize = 15f; setPadding(0, 20, 0, 4) }; root.addView(tv); root.addView(SeekBar(this).apply { this.max = max - min; progress = (cur - min).coerceIn(0, this.max); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar?, pr: Int, f: Boolean) { val v = pr + min; tv.text = "$label: $v$unit"; sp.edit().putInt(key, v).apply(); notifyCfg() }; override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) {} }) }) }
+              addSlider("提前觸發距離", "dist", 1500, 3000, 200, " 公尺"); addSlider("垂直位置 Y", "y", 420, 1200, 0, " px"); addSlider("整體透明度", "alpha", 95, 100, 30, "%"); addSlider("主標字體大小", "size", 26, 38, 18, " sp"); addSlider("閃動週期", "pulse", 650, 1500, 250, " ms")
+              setContentView(ScrollView(this).apply { addView(root) })
+              if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") { val shared = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty(); etDest.setText(shared); resolveAndRoute(shared, statusTv) }
+            }
+          }
+          EOF
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JunctionOverlay-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
