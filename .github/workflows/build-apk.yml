@@ -16,7 +16,7 @@ jobs:
       - name: Generate Project
         run: |
           mkdir -p app/src/main/res/layout app/src/main/java/com/example/junctionoverlay
-
+          echo "android.useAndroidX=true" > gradle.properties
           cat << 'EOF' > settings.gradle.kts
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
