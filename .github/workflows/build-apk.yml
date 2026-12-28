@@ -1,4 +1,4 @@
-name: Build Junction Overlay APK
+name: Build Junction Overlay APK (Share+OSRM+Reroute)
 on:
   push:
     branches: [ "main" ]
@@ -17,199 +17,145 @@ jobs:
         run: |
           mkdir -p app/src/main/res/layout app/src/main/java/com/example/junctionoverlay
           echo "android.useAndroidX=true" > gradle.properties
-
           cat << 'EOF' > settings.gradle.kts
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
           rootProject.name = "JunctionOverlayApp"; include(":app")
           EOF
-
           cat << 'EOF' > build.gradle.kts
-          plugins {
-              id("com.android.application") version "8.5.2" apply false
-              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
-          }
+          plugins { id("com.android.application") version "8.5.2" apply false; id("org.jetbrains.kotlin.android") version "1.9.24" apply false }
           EOF
-
           cat << 'EOF' > app/build.gradle.kts
           plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
-          android {
-              namespace = "com.example.junctionoverlay"; compileSdk = 34
-              defaultConfig { applicationId = "com.example.junctionoverlay"; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "1.0" }
-              compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-              kotlinOptions { jvmTarget = "17" }
-          }
+          android { namespace = "com.example.junctionoverlay"; compileSdk = 34; defaultConfig { applicationId = "com.example.junctionoverlay"; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "4.0" }; compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = "17" } }
           dependencies { implementation("androidx.core:core-ktx:1.13.1"); implementation("androidx.appcompat:appcompat:1.7.0") }
           EOF
-
           cat << 'EOF' > app/src/main/AndroidManifest.xml
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
-            <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
-            <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+            <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
             <application android:label="3D 路牌懸浮窗" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
-              <activity android:name=".MainActivity" android:exported="true">
-                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-              </activity>
-              <service android:name=".JunctionOverlayService" android:exported="false" android:foregroundServiceType="specialUse">
-                <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Floating highway sign overlay"/>
-              </service>
-              <service android:name=".GoogleMapsNavListenerService" android:label="Google 導航路牌連動" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
-                <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
-              </service>
+              <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter></activity>
+              <service android:name=".JunctionOverlayService" android:exported="false" android:foregroundServiceType="location"/>
             </application>
           </manifest>
           EOF
-
           cat << 'EOF' > app/src/main/res/layout/overlay_junction_216.xml
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root_overlay" android:layout_width="match_parent" android:layout_height="216dp" android:orientation="vertical" android:background="#F20F172A" android:padding="6dp" android:elevation="12dp">
             <LinearLayout android:layout_width="match_parent" android:layout_height="30dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="6dp">
-              <TextView android:id="@+id/tv_distance" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="等待 Google 導航..." android:textColor="#38BDF8" android:textSize="13sp" android:textStyle="bold" android:singleLine="true"/>
-              <TextView android:id="@+id/tv_advice" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:text="可拖曳移動" android:textColor="#FDE047" android:textSize="12sp" android:textStyle="bold"/>
+              <TextView android:id="@+id/tv_distance" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="GPS 測距準備中..." android:textColor="#38BDF8" android:textSize="13sp" android:textStyle="bold" android:singleLine="true"/>
+              <TextView android:id="@+id/tv_advice" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:text="OSRM" android:textColor="#FDE047" android:textSize="12sp" android:textStyle="bold"/>
               <TextView android:id="@+id/btn_settings" android:layout_width="32dp" android:layout_height="26dp" android:layout_marginEnd="4dp" android:background="#334155" android:gravity="center" android:text="⚙" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"/>
               <TextView android:id="@+id/btn_close" android:layout_width="32dp" android:layout_height="26dp" android:background="#EF4444" android:gravity="center" android:text="✕" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"/>
             </LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginVertical="4dp" android:orientation="vertical" android:gravity="center" android:background="#006B3E" android:paddingHorizontal="12dp" android:paddingVertical="8dp">
-              <TextView android:id="@+id/tv_sign_main" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="目前無交流道指示" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold" android:gravity="center" android:maxLines="2" android:ellipsize="end"/>
-              <TextView android:id="@+id/tv_sign_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="開啟 Google 地圖導航後自動更新" android:textColor="#FEF08A" android:textSize="16sp" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:ellipsize="end"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginVertical="4dp" android:orientation="vertical" android:gravity="center" android:background="#006B3E" android:paddingHorizontal="12dp">
+              <TextView android:id="@+id/tv_sign_main" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="尚未載入路線" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold" android:gravity="center" android:maxLines="2" android:ellipsize="end"/>
+              <TextView android:id="@+id/tv_sign_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="請從 Google 地圖分享地點到此 App" android:textColor="#FEF08A" android:textSize="16sp" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:ellipsize="end"/>
             </LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:orientation="horizontal" android:weightSum="4">
-              <TextView android:id="@+id/lane_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:background="#1E293B" android:gravity="center" android:text="1 直行" android:textColor="#CBD5E1" android:textSize="14sp" android:textStyle="bold"/>
-              <TextView android:id="@+id/lane_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="#1E293B" android:gravity="center" android:text="2 直行" android:textColor="#CBD5E1" android:textSize="14sp" android:textStyle="bold"/>
-              <TextView android:id="@+id/lane_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="#1E293B" android:gravity="center" android:text="3 直・右" android:textColor="#CBD5E1" android:textSize="14sp" android:textStyle="bold"/>
-              <TextView android:id="@+id/lane_4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="3dp" android:background="#1E293B" android:gravity="center" android:text="4 出口" android:textColor="#CBD5E1" android:textSize="14sp" android:textStyle="bold"/>
-            </LinearLayout>
+            <LinearLayout android:id="@+id/lanes_container" android:layout_width="match_parent" android:layout_height="44dp" android:orientation="horizontal"/>
           </LinearLayout>
           EOF
-
-          cat << 'EOF' > app/src/main/java/com/example/junctionoverlay/GoogleMapsNavListenerService.kt
-          package com.example.junctionoverlay
-          import android.app.Notification; import android.content.Intent
-          import android.service.notification.NotificationListenerService; import android.service.notification.StatusBarNotification
-          class GoogleMapsNavListenerService : NotificationListenerService() {
-            companion object { const val ACTION = "com.example.junctionoverlay.NAV"; const val CFG = "com.example.junctionoverlay.CFG"; const val TITLE = "t"; const val TEXT = "x"; const val ACTIVE = "a" }
-            override fun onNotificationPosted(sbn: StatusBarNotification) {
-              if (sbn.packageName != "com.google.android.apps.maps") return
-              val e = sbn.notification.extras
-              val t = e.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-              val x = e.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-              if (t.isBlank() && x.isBlank()) return
-              sendBroadcast(Intent(ACTION).setPackage(packageName).putExtra(TITLE, t).putExtra(TEXT, x).putExtra(ACTIVE, true))
-            }
-            override fun onNotificationRemoved(sbn: StatusBarNotification) {
-              if (sbn.packageName != "com.google.android.apps.maps") return
-              sendBroadcast(Intent(ACTION).setPackage(packageName).putExtra(ACTIVE, false))
-            }
-          }
-          EOF
-
           cat << 'EOF' > app/src/main/java/com/example/junctionoverlay/JunctionOverlayService.kt
           package com.example.junctionoverlay
           import android.animation.*; import android.app.*; import android.content.*; import android.graphics.*
-          import android.os.IBinder; import android.view.*; import android.widget.TextView; import androidx.core.app.NotificationCompat
-          class JunctionOverlayService : Service() {
-            private lateinit var wm: WindowManager; private lateinit var v: View; private lateinit var lanes: List<TextView>
-            private lateinit var p: WindowManager.LayoutParams; private val anims = mutableListOf<ObjectAnimator>()
-            private var pulseMs = 650L
-            private val rx = object : BroadcastReceiver() {
-              override fun onReceive(c: Context?, i: Intent?) {
-                if (i?.action == GoogleMapsNavListenerService.CFG) { applyCfg(); return }
-                if (i?.getBooleanExtra(GoogleMapsNavListenerService.ACTIVE, false) != true) { v.visibility = View.GONE; return }
-                update(i.getStringExtra(GoogleMapsNavListenerService.TITLE).orEmpty(), i.getStringExtra(GoogleMapsNavListenerService.TEXT).orEmpty())
+          import android.location.*; import android.os.*; import android.view.*; import android.widget.*; import androidx.core.app.NotificationCompat
+          import org.json.*; import java.net.*; import kotlin.concurrent.thread
+          class JunctionOverlayService : Service(), LocationListener {
+            data class Step(val lat: Double, val lon: Double, val name: String, val mod: String, val lanes: List<Pair<String, Boolean>>)
+            companion object { const val CFG = "j_cfg_upd"; const val ROUTE = "j_route_set"; var steps = listOf<Step>(); var curIdx = 0; var destLat: Double? = null; var destLon: Double? = null }
+            private lateinit var wm: WindowManager; private lateinit var v: View; private lateinit var lm: LocationManager; private lateinit var p: WindowManager.LayoutParams
+            private val anims = mutableListOf<ObjectAnimator>(); private var pulseMs = 650L; private var maxDist = 1500; private var lastShownIdx = -1; private var minDistToStep = Int.MAX_VALUE; private var lastRerouteMs = 0L; private var isRerouting = false
+            private val rx = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { if (i?.action == CFG) applyCfg() else if (i?.action == ROUTE) { curIdx = 0; lastShownIdx = -1; minDistToStep = Int.MAX_VALUE; applyCfg(); updateUi(null, steps.firstOrNull()) } } }
+            private fun applyCfg() {
+              val sp = getSharedPreferences("j_cfg", MODE_PRIVATE); p.y = sp.getInt("y", 420); wm.updateViewLayout(v, p)
+              v.alpha = (sp.getInt("alpha", 95) / 100f).coerceIn(0.3f, 1f); v.findViewById<TextView>(R.id.tv_sign_main).textSize = sp.getInt("size", 26).toFloat()
+              pulseMs = sp.getInt("pulse", 650).toLong(); maxDist = sp.getInt("dist", 1500); if (lastShownIdx in steps.indices) renderLanes(steps[lastShownIdx].lanes)
+            }
+            private fun renderLanes(lanes: List<Pair<String, Boolean>>) {
+              val box = v.findViewById<LinearLayout>(R.id.lanes_container); anims.forEach { it.cancel() }; anims.clear(); box.removeAllViews()
+              val list = if (lanes.isNotEmpty()) lanes else listOf("靠左" to false, "直行" to true, "靠右" to false)
+              list.forEachIndexed { idx, (label, valid) ->
+                val tv = TextView(this).apply { text = "${idx + 1} $label"; gravity = Gravity.CENTER; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(3, 0, 3, 0) }; if (valid) { setBackgroundColor(Color.parseColor("#10B981")); setTextColor(Color.WHITE) } else { setBackgroundColor(Color.parseColor("#1E293B")); setTextColor(Color.parseColor("#94A3B8")) } }
+                box.addView(tv); if (valid) anims.add(ObjectAnimator.ofFloat(tv, "alpha", 1f, 0.25f).apply { duration = pulseMs; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start() })
               }
             }
-            private fun applyCfg() {
-              val sp = getSharedPreferences("j_cfg", MODE_PRIVATE)
-              p.y = sp.getInt("y", 420); wm.updateViewLayout(v, p)
-              val alpha = (sp.getInt("alpha", 95) * 255 / 100).coerceIn(76, 255)
-              v.setBackgroundColor(Color.argb(alpha, 15, 23, 42))
-              v.findViewById<TextView>(R.id.tv_sign_main).textSize = sp.getInt("size", 26).toFloat()
-              pulseMs = sp.getInt("pulse", 650).toLong()
+            private fun updateUi(distM: Int?, s: Step?) {
+              if (s == null) return
+              val dir = when (s.mod) { "right" -> "右轉/靠右"; "slight right" -> "靠右行駛"; "left" -> "左轉/靠左"; "slight left" -> "靠左行駛"; else -> "直行" }
+              v.findViewById<TextView>(R.id.tv_sign_main).text = s.name.ifBlank { dir }
+              v.findViewById<TextView>(R.id.tv_sign_sub).text = if (s.lanes.isNotEmpty()) "前方 ${s.lanes.size} 線道・請依呼吸燈切換" else "前方路口：$dir"
+              v.findViewById<TextView>(R.id.tv_distance).text = if (distM != null) "距路口 ${distM}m（觸發≤${maxDist}m）" else "已載入 ${steps.size} 個轉彎點"
+              v.findViewById<TextView>(R.id.tv_advice).text = dir; renderLanes(s.lanes); v.visibility = View.VISIBLE
+            }
+            private fun reroute(loc: Location) {
+              val dLat = destLat ?: return; val dLon = destLon ?: return; isRerouting = true; lastRerouteMs = System.currentTimeMillis()
+              Handler(Looper.getMainLooper()).post { v.findViewById<TextView>(R.id.tv_distance).text = "偵測偏離，重新規劃中..." }
+              thread {
+                try {
+                  val c = (URL("https://router.project-osrm.org/route/v1/driving/${loc.longitude},${loc.latitude};$dLon,$dLat?steps=true&overview=false").openConnection() as HttpURLConnection).apply { setRequestProperty("User-Agent", "JunctionOverlayApp/4.0") }
+                  val arr = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("routes").getJSONObject(0).getJSONArray("legs").getJSONObject(0).getJSONArray("steps")
+                  val list = mutableListOf<Step>()
+                  for (i in 0 until arr.length()) {
+                    val st = arr.getJSONObject(i); val m = st.getJSONObject("maneuver"); val l = m.getJSONArray("location"); val lanes = mutableListOf<Pair<String, Boolean>>()
+                    val ln = st.optJSONArray("intersections")?.optJSONObject(0)?.optJSONArray("lanes")
+                    if (ln != null) for (j in 0 until ln.length()) { val o = ln.getJSONObject(j); val ind = o.optJSONArray("indications")?.optString(0) ?: "straight"; lanes.add((when (ind) { "left" -> "左"; "slight left" -> "偏左"; "right" -> "右"; "slight right" -> "偏右"; else -> "直" }) to o.optBoolean("valid", false)) }
+                    list.add(Step(l.getDouble(1), l.getDouble(0), st.optString("name", ""), m.optString("modifier", ""), lanes))
+                  }
+                  steps = list; curIdx = 0; lastShownIdx = -1; minDistToStep = Int.MAX_VALUE; Handler(Looper.getMainLooper()).post { updateUi(null, steps.firstOrNull()) }
+                } catch (_: Exception) {} finally { isRerouting = false }
+              }
+            }
+            override fun onLocationChanged(loc: Location) {
+              if (steps.isEmpty() || curIdx >= steps.size) return
+              val res = FloatArray(1); val s = steps[curIdx]; Location.distanceBetween(loc.latitude, loc.longitude, s.lat, s.lon, res); val d = res[0].toInt()
+              if (d < 45 && curIdx < steps.size - 1) { curIdx++; minDistToStep = Int.MAX_VALUE; return }
+              if (d < minDistToStep) minDistToStep = d
+              if (!isRerouting && loc.speed >= 2.8f && d - minDistToStep > 250 && System.currentTimeMillis() - lastRerouteMs > 30000L) { reroute(loc); return }
+              if (d <= maxDist) { lastShownIdx = curIdx; updateUi(d, s) } else v.visibility = View.GONE
             }
             override fun onCreate() {
               super.onCreate()
-              val ch = "j_ch"
-              getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(ch, "3D 路牌懸浮窗", NotificationManager.IMPORTANCE_LOW))
-              startForeground(1, NotificationCompat.Builder(this, ch).setContentTitle("3D 路牌懸浮窗運作中").setContentText("點擊 ⚙ 滑桿調整・✕ 可關閉").setSmallIcon(android.R.drawable.ic_menu_compass).build())
-              wm = getSystemService(WINDOW_SERVICE) as WindowManager
-              v = LayoutInflater.from(this).inflate(R.layout.overlay_junction_216, null)
-              lanes = listOf(R.id.lane_1, R.id.lane_2, R.id.lane_3, R.id.lane_4).map { v.findViewById(it) }
+              getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("j_ch", "3D 路牌懸浮窗", NotificationManager.IMPORTANCE_LOW))
+              startForeground(1, NotificationCompat.Builder(this, "j_ch").setContentTitle("OSRM 路牌 GPS 偵測中").setContentText("偏離>250m自動重算(冷卻30s)").setSmallIcon(android.R.drawable.ic_menu_compass).build())
+              wm = getSystemService(WINDOW_SERVICE) as WindowManager; lm = getSystemService(LOCATION_SERVICE) as LocationManager; v = LayoutInflater.from(this).inflate(R.layout.overlay_junction_216, null)
               p = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = 420 }
               v.findViewById<TextView>(R.id.btn_close).setOnClickListener { v.visibility = View.GONE }
               v.findViewById<TextView>(R.id.btn_settings).setOnClickListener { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-              var iy = 0; var ty = 0f
-              v.setOnTouchListener { _, ev ->
-                when (ev.action) {
-                  MotionEvent.ACTION_DOWN -> { iy = p.y; ty = ev.rawY; true }
-                  MotionEvent.ACTION_MOVE -> { p.y = (iy + (ev.rawY - ty).toInt()).coerceAtLeast(0); wm.updateViewLayout(v, p); getSharedPreferences("j_cfg", MODE_PRIVATE).edit().putInt("y", p.y).apply(); true }
-                  else -> false
-                }
-              }
-              wm.addView(v, p); applyCfg(); v.visibility = View.GONE
-              val f = IntentFilter(GoogleMapsNavListenerService.ACTION).apply { addAction(GoogleMapsNavListenerService.CFG) }
-              registerReceiver(rx, f, Context.RECEIVER_NOT_EXPORTED)
+              var iy = 0; var ty = 0f; v.setOnTouchListener { _, ev -> when (ev.action) { MotionEvent.ACTION_DOWN -> { iy = p.y; ty = ev.rawY; true }; MotionEvent.ACTION_MOVE -> { p.y = (iy + (ev.rawY - ty).toInt()).coerceAtLeast(0); wm.updateViewLayout(v, p); getSharedPreferences("j_cfg", MODE_PRIVATE).edit().putInt("y", p.y).apply(); true }; else -> false } }
+              wm.addView(v, p); applyCfg(); v.visibility = View.GONE; registerReceiver(rx, IntentFilter(CFG).apply { addAction(ROUTE) }, Context.RECEIVER_NOT_EXPORTED)
+              try { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 5f, this) } catch (_: SecurityException) {}
             }
-            private fun update(t: String, x: String) {
-              val all = "$t $x"
-              v.findViewById<TextView>(R.id.tv_sign_main).text = x.ifBlank { t }
-              v.findViewById<TextView>(R.id.tv_sign_sub).text = if (x.isNotBlank() && t.isNotBlank()) t else "請依呼吸燈提前切換車道"
-              v.findViewById<TextView>(R.id.tv_distance).text = t.ifBlank { "Google 導航即時指示" }
-              val rec = when { all.contains("靠右") || all.contains("出口") || all.contains("右轉") -> listOf(2, 3); all.contains("靠左") || all.contains("左轉") -> listOf(0); else -> listOf(0, 1) }
-              v.findViewById<TextView>(R.id.tv_advice).text = when (rec) { listOf(2, 3) -> "預先切至 3、4 道"; listOf(0) -> "預先切至 1 道"; else -> "保持 1、2 道直行" }
-              anims.forEach { it.cancel() }; anims.clear()
-              lanes.forEachIndexed { idx, tv ->
-                if (idx in rec) { tv.setBackgroundColor(Color.parseColor("#10B981")); tv.setTextColor(Color.WHITE); anims.add(ObjectAnimator.ofFloat(tv, "alpha", 1f, 0.35f).apply { duration = pulseMs; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start() }) }
-                else { tv.alpha = 1f; tv.setBackgroundColor(Color.parseColor("#1E293B")); tv.setTextColor(Color.parseColor("#94A3B8")) }
-              }
-              v.visibility = View.VISIBLE
-            }
-            override fun onDestroy() { super.onDestroy(); unregisterReceiver(rx); anims.forEach { it.cancel() }; if (::v.isInitialized) wm.removeView(v) }
+            override fun onDestroy() { super.onDestroy(); unregisterReceiver(rx); try { lm.removeUpdates(this) } catch (_: Exception) {}; anims.forEach { it.cancel() }; if (::v.isInitialized) wm.removeView(v) }
             override fun onBind(i: Intent?): IBinder? = null
           }
           EOF
-
           cat << 'EOF' > app/src/main/java/com/example/junctionoverlay/MainActivity.kt
           package com.example.junctionoverlay
-          import android.content.*; import android.net.Uri; import android.os.Bundle; import android.provider.Settings
-          import android.widget.*; import androidx.appcompat.app.AppCompatActivity
+          import android.Manifest; import android.content.*; import android.location.*; import android.net.Uri
+          import android.os.Bundle; import android.provider.Settings; import android.widget.*; import androidx.appcompat.app.AppCompatActivity
+          import org.json.*; import java.net.*; import kotlin.concurrent.thread
           class MainActivity : AppCompatActivity() {
-            override fun onCreate(savedInstanceState: Bundle?) {
-              super.onCreate(savedInstanceState)
-              val sp = getSharedPreferences("j_cfg", MODE_PRIVATE)
-              fun notifyCfg() = sendBroadcast(Intent(GoogleMapsNavListenerService.CFG).setPackage(packageName))
-              val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 72, 48, 48) }
-              fun addSlider(label: String, key: String, def: Int, max: Int, min: Int = 0, unit: String = "") {
-                val cur = sp.getInt(key, def)
-                val tv = TextView(this).apply { text = "$label: $cur$unit"; textSize = 15f; setPadding(0, 24, 0, 4) }
-                val sb = SeekBar(this).apply {
-                  this.max = max - min; progress = (cur - min).coerceIn(0, this.max)
-                  setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(s: SeekBar?, pr: Int, f: Boolean) { val valNow = pr + min; tv.text = "$label: $valNow$unit"; sp.edit().putInt(key, valNow).apply(); notifyCfg() }
-                    override fun onStartTrackingTouch(s: SeekBar?) {}
-                    override fun onStopTrackingTouch(s: SeekBar?) {}
-                  })
-                }
-                root.addView(tv); root.addView(sb)
+            private fun extractCoords(text: String): Pair<Double, Double>? { listOf("""@(-?\d+\.\d+),(-?\d+\.\d+)""", """!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)""", """[?&](?:q|ll)=(-?\d+\.\d+),(-?\d+\.\d+)""", """(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)""").forEach { Regex(it).find(text)?.let { m -> return m.groupValues[1].toDouble() to m.groupValues[2].toDouble() } }; return null }
+            private fun resolveAndRoute(input: String, statusTv: TextView) {
+              statusTv.text = "正在解析分享連結..."
+              thread {
+                try {
+                  var coords = extractCoords(input); var expanded = input
+                  if (coords == null) { Regex("""https?://\S+""").find(input)?.value?.let { var cur = it; repeat(5) { val c = (URL(cur).openConnection() as HttpURLConnection).apply { instanceFollowRedirects = false; connectTimeout = 8000; readTimeout = 8000; setRequestProperty("User-Agent", "Mozilla/5.0") }; val loc = c.getHeaderField("Location"); c.disconnect(); if (loc != null) cur = if (loc.startsWith("http")) loc else URL(URL(cur), loc).toString() }; expanded = cur; coords = extractCoords(cur) } }
+                  if (coords == null) { runOnUiThread { statusTv.text = "找不到座標：$expanded" }; return@thread }
+                  val (dLat, dLon) = coords!!; JunctionOverlayService.destLat = dLat; JunctionOverlayService.destLon = dLon
+                  val lm = getSystemService(LOCATION_SERVICE) as LocationManager; val loc = try { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (_: SecurityException) { null }
+                  if (loc == null) { runOnUiThread { statusTv.text = "取得座標($dLat,$dLon)，無目前GPS" }; return@thread }
+                  val c = (URL("https://router.project-osrm.org/route/v1/driving/${loc.longitude},${loc.latitude};$dLon,$dLat?steps=true&overview=false").openConnection() as HttpURLConnection).apply { setRequestProperty("User-Agent", "JunctionOverlayApp/4.0") }
+                  val arr = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("routes").getJSONObject(0).getJSONArray("legs").getJSONObject(0).getJSONArray("steps"); val list = mutableListOf<JunctionOverlayService.Step>()
+                  for (i in 0 until arr.length()) { val st = arr.getJSONObject(i); val m = st.getJSONObject("maneuver"); val l = m.getJSONArray("location"); val lanes = mutableListOf<Pair<String, Boolean>>(); val ln = st.optJSONArray("intersections")?.optJSONObject(0)?.optJSONArray("lanes"); if (ln != null) for (j in 0 until ln.length()) { val o = ln.getJSONObject(j); val ind = o.optJSONArray("indications")?.optString(0) ?: "straight"; lanes.add((when (ind) { "left" -> "左"; "slight left" -> "偏左"; "right" -> "右"; "slight right" -> "偏右"; else -> "直" }) to o.optBoolean("valid", false)) }; list.add(JunctionOverlayService.Step(l.getDouble(1), l.getDouble(0), st.optString("name", ""), m.optString("modifier", ""), lanes)) }
+                  JunctionOverlayService.steps = list
+                  runOnUiThread { if (Settings.canDrawOverlays(this)) startForegroundService(Intent(this, JunctionOverlayService::class.java)); sendBroadcast(Intent(JunctionOverlayService.ROUTE).setPackage(packageName)); statusTv.text = "已載入 ${list.size} 個路口與車道！" }
+                } catch (e: Exception) { runOnUiThread { statusTv.text = "失敗：${e.message}" } }
               }
-              root.addView(Button(this).apply { text = "1. 開啟「顯示在其他應用程式上層」"; setOnClickListener { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } })
-              root.addView(Button(this).apply { text = "2. 開啟「通知存取權」"; setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } })
-              root.addView(Button(this).apply { text = "3. 啟動懸浮窗服務"; setOnClickListener { if (!Settings.canDrawOverlays(context)) Toast.makeText(context, "請先完成步驟 1", Toast.LENGTH_SHORT).show() else { startForegroundService(Intent(context, JunctionOverlayService::class.java)); Toast.makeText(context, "已啟動！", Toast.LENGTH_SHORT).show() } } })
-              root.addView(Button(this).apply { text = "4. 停止並關閉懸浮窗服務"; setOnClickListener { stopService(Intent(context, JunctionOverlayService::class.java)); Toast.makeText(context, "已關閉", Toast.LENGTH_SHORT).show() } })
-              addSlider("垂直位置 Y", "y", 420, 1200, 0, " px")
-              addSlider("背景不透明度", "alpha", 95, 100, 30, "%")
-              addSlider("主標字體大小", "size", 26, 38, 18, " sp")
-              addSlider("呼吸燈週期", "pulse", 650, 1500, 250, " ms")
-              setContentView(ScrollView(this).apply { addView(root) })
             }
-          }
-          EOF
-
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: JunctionOverlay-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+            override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState); val sp = getSharedPreferences("j_cfg", MODE_PRIVATE); fun notifyCfg() = sendBroadcast(Intent(JunctionOverlayService.CFG).setPackage(packageName))
+              val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 72, 48, 48) }; val etDest = EditText(this).apply { hint = "貼上 Google 地圖分享連結或經緯度" }; val statusTv = TextView(this).apply { text = "尚未規劃路線"; setPadding(0, 12, 0, 12) }
+              root.addView(Button(this).apply { text = "1. 開啟「顯示在其他應用程式上層」"; setOnClickListener { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } })
+              root.addView(Button(this).apply { text = "2. 授予 GPS 定位權限"; setOnClickListener { requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 101) } })
+              root.addView(Button(this).apply { text = "3. 啟動懸浮窗服務"; setOnClickListener { if (!Settings.canDrawOverlays(context)) Toast.makeText(context, "請先開懸浮權限", Toast.LENGTH_SHORT).show() else { startForegroundService(Intent(context, JunctionOverlayService::class.java)); Toast.makeText(context, "GPS 偵測已啟動！", Toast.LENGTH_SHORT).show() } 
