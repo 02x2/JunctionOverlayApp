@@ -97,7 +97,7 @@ jobs:
               val list = if (lanes.isNotEmpty()) lanes else listOf("靠左" to false, "直行" to true, "靠右" to false)
               val hDp = (p.height / resources.displayMetrics.density).coerceAtLeast(120f); val scale = (hDp / 216f).coerceIn(0.55f, 1.85f)
               list.forEachIndexed { idx, (label, valid) ->
-                val tv = TextView(this).apply { text = "${idx + 1} $label"; gravity = Gravity.CENTER; textSize = (14f * scale).coerceIn(9f, 22f); typeface = Typeface.DEFAULT_BOLD; singleLine = true; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(3, 0, 3, 0) }; if (valid) { setBackgroundColor(Color.parseColor("#10B981")); setTextColor(Color.WHITE) } else { setBackgroundColor(Color.parseColor("#1E293B")); setTextColor(Color.parseColor("#94A3B8")) } }
+                val tv = TextView(this).apply { text = "${idx + 1} $label"; gravity = Gravity.CENTER; textSize = (14f * scale).coerceIn(9f, 22f); typeface = Typeface.DEFAULT_BOLD; isSingleLine = true; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(3, 0, 3, 0) }; if (valid) { setBackgroundColor(Color.parseColor("#10B981")); setTextColor(Color.WHITE) } else { setBackgroundColor(Color.parseColor("#1E293B")); setTextColor(Color.parseColor("#94A3B8")) } }
                 box.addView(tv); if (valid) anims.add(ObjectAnimator.ofFloat(tv, "alpha", 1f, 0.25f).apply { duration = pulseMs; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start() })
               }
             }
