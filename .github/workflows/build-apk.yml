@@ -1,4 +1,4 @@
-name: Build Junction Overlay APK (Share+OSRM+Reroute)
+name: Build Junction Overlay APK (Share+OSRM+Reroute+Resize)
 on:
   push:
     branches: [ "main" ]
@@ -27,7 +27,7 @@ jobs:
           EOF
           cat << 'EOF' > app/build.gradle.kts
           plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
-          android { namespace = "com.example.junctionoverlay"; compileSdk = 34; defaultConfig { applicationId = "com.example.junctionoverlay"; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "4.0" }; compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = "17" } }
+          android { namespace = "com.example.junctionoverlay"; compileSdk = 34; defaultConfig { applicationId = "com.example.junctionoverlay"; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "5.0" }; compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = "17" } }
           dependencies { implementation("androidx.core:core-ktx:1.13.1"); implementation("androidx.appcompat:appcompat:1.7.0") }
           EOF
           cat << 'EOF' > app/src/main/AndroidManifest.xml
@@ -40,41 +40,64 @@ jobs:
           </manifest>
           EOF
           cat << 'EOF' > app/src/main/res/layout/overlay_junction_216.xml
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root_overlay" android:layout_width="match_parent" android:layout_height="216dp" android:orientation="vertical" android:background="#F20F172A" android:padding="6dp" android:elevation="12dp">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="30dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="6dp">
-              <TextView android:id="@+id/tv_distance" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="GPS 測距準備中..." android:textColor="#38BDF8" android:textSize="13sp" android:textStyle="bold" android:singleLine="true"/>
-              <TextView android:id="@+id/tv_advice" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:text="OSRM" android:textColor="#FDE047" android:textSize="12sp" android:textStyle="bold"/>
-              <TextView android:id="@+id/btn_settings" android:layout_width="32dp" android:layout_height="26dp" android:layout_marginEnd="4dp" android:background="#334155" android:gravity="center" android:text="⚙" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"/>
-              <TextView android:id="@+id/btn_close" android:layout_width="32dp" android:layout_height="26dp" android:background="#EF4444" android:gravity="center" android:text="✕" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"/>
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root_frame" android:layout_width="match_parent" android:layout_height="match_parent">
+            <LinearLayout android:id="@+id/root_overlay" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="#F20F172A" android:padding="6dp" android:elevation="12dp">
+              <LinearLayout android:id="@+id/top_bar" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.16" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="6dp">
+                <TextView android:id="@+id/tv_distance" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="GPS 測距準備中..." android:textColor="#38BDF8" android:textSize="13sp" android:textStyle="bold" android:singleLine="true" android:ellipsize="end"/>
+                <TextView android:id="@+id/tv_advice" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:text="OSRM" android:textColor="#FDE047" android:textSize="12sp" android:textStyle="bold" android:singleLine="true"/>
+                <TextView android:id="@+id/btn_settings" android:layout_width="32dp" android:layout_height="26dp" android:layout_marginEnd="4dp" android:background="#334155" android:gravity="center" android:text="⚙" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"/>
+                <TextView android:id="@+id/btn_close" android:layout_width="32dp" android:layout_height="26dp" android:background="#EF4444" android:gravity="center" android:text="✕" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"/>
+              </LinearLayout>
+              <LinearLayout android:id="@+id/sign_box" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.60" android:layout_marginVertical="4dp" android:orientation="vertical" android:gravity="center" android:background="#006B3E" android:paddingHorizontal="10dp">
+                <TextView android:id="@+id/tv_sign_main" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="尚未載入路線" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold" android:gravity="center" android:maxLines="2" android:ellipsize="end"/>
+                <TextView android:id="@+id/tv_sign_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="請從 Google 地圖分享地點到此 App" android:textColor="#FEF08A" android:textSize="15sp" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:ellipsize="end"/>
+              </LinearLayout>
+              <LinearLayout android:id="@+id/lanes_container" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.24" android:orientation="horizontal"/>
             </LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginVertical="4dp" android:orientation="vertical" android:gravity="center" android:background="#006B3E" android:paddingHorizontal="12dp">
-              <TextView android:id="@+id/tv_sign_main" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="尚未載入路線" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold" android:gravity="center" android:maxLines="2" android:ellipsize="end"/>
-              <TextView android:id="@+id/tv_sign_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="請從 Google 地圖分享地點到此 App" android:textColor="#FEF08A" android:textSize="16sp" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:ellipsize="end"/>
-            </LinearLayout>
-            <LinearLayout android:id="@+id/lanes_container" android:layout_width="match_parent" android:layout_height="44dp" android:orientation="horizontal"/>
-          </LinearLayout>
+            <TextView android:id="@+id/btn_resize" android:layout_width="30dp" android:layout_height="30dp" android:layout_gravity="bottom|end" android:gravity="center" android:text="◢" android:textColor="#38BDF8" android:textSize="16sp" android:background="#660F172A"/>
+          </FrameLayout>
           EOF
           cat << 'EOF' > app/src/main/java/com/example/junctionoverlay/JunctionOverlayService.kt
           package com.example.junctionoverlay
           import android.animation.*; import android.app.*; import android.content.*; import android.graphics.*
-          import android.location.*; import android.os.*; import android.view.*; import android.widget.*; import androidx.core.app.NotificationCompat
+          import android.location.*; import android.os.*; import android.util.TypedValue; import android.view.*; import android.widget.*; import androidx.core.app.NotificationCompat
           import org.json.*; import java.net.*; import kotlin.concurrent.thread
           class JunctionOverlayService : Service(), LocationListener {
             data class Step(val lat: Double, val lon: Double, val name: String, val mod: String, val lanes: List<Pair<String, Boolean>>)
             companion object { const val CFG = "j_cfg_upd"; const val ROUTE = "j_route_set"; var steps = listOf<Step>(); var curIdx = 0; var destLat: Double? = null; var destLon: Double? = null }
             private lateinit var wm: WindowManager; private lateinit var v: View; private lateinit var lm: LocationManager; private lateinit var p: WindowManager.LayoutParams
             private val anims = mutableListOf<ObjectAnimator>(); private var pulseMs = 650L; private var maxDist = 1500; private var lastShownIdx = -1; private var minDistToStep = Int.MAX_VALUE; private var lastRerouteMs = 0L; private var isRerouting = false
+            private var baseSignSp = 26f
+            private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
             private val rx = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { if (i?.action == CFG) applyCfg() else if (i?.action == ROUTE) { curIdx = 0; lastShownIdx = -1; minDistToStep = Int.MAX_VALUE; applyCfg(); updateUi(null, steps.firstOrNull()) } } }
+            private fun applyAdaptiveLayout() {
+              val hDp = (p.height / resources.displayMetrics.density).coerceAtLeast(120f)
+              val scale = (hDp / 216f).coerceIn(0.55f, 1.85f)
+              v.findViewById<TextView>(R.id.tv_sign_main).setTextSize(TypedValue.COMPLEX_UNIT_SP, (baseSignSp * scale).coerceIn(13f, 44f))
+              v.findViewById<TextView>(R.id.tv_sign_sub).setTextSize(TypedValue.COMPLEX_UNIT_SP, (15f * scale).coerceIn(10f, 26f))
+              v.findViewById<TextView>(R.id.tv_distance).setTextSize(TypedValue.COMPLEX_UNIT_SP, (13f * scale).coerceIn(9f, 20f))
+              v.findViewById<TextView>(R.id.tv_advice).setTextSize(TypedValue.COMPLEX_UNIT_SP, (12f * scale).coerceIn(9f, 19f))
+              val box = v.findViewById<LinearLayout>(R.id.lanes_container)
+              for (i in 0 until box.childCount) (box.getChildAt(i) as? TextView)?.setTextSize(TypedValue.COMPLEX_UNIT_SP, (14f * scale).coerceIn(9f, 22f))
+            }
             private fun applyCfg() {
-              val sp = getSharedPreferences("j_cfg", MODE_PRIVATE); p.y = sp.getInt("y", 420); wm.updateViewLayout(v, p)
-              v.alpha = (sp.getInt("alpha", 95) / 100f).coerceIn(0.3f, 1f); v.findViewById<TextView>(R.id.tv_sign_main).textSize = sp.getInt("size", 26).toFloat()
-              pulseMs = sp.getInt("pulse", 650).toLong(); maxDist = sp.getInt("dist", 1500); if (lastShownIdx in steps.indices) renderLanes(steps[lastShownIdx].lanes)
+              val sp = getSharedPreferences("j_cfg", MODE_PRIVATE)
+              val maxW = resources.displayMetrics.widthPixels
+              p.width = sp.getInt("w", maxW).coerceIn(dp(240), maxW)
+              p.height = sp.getInt("h", dp(216)).coerceIn(dp(120), dp(460))
+              p.y = sp.getInt("y", 420); wm.updateViewLayout(v, p)
+              v.alpha = (sp.getInt("alpha", 95) / 100f).coerceIn(0.3f, 1f)
+              baseSignSp = sp.getInt("size", 26).toFloat()
+              pulseMs = sp.getInt("pulse", 650).toLong(); maxDist = sp.getInt("dist", 1500)
+              applyAdaptiveLayout()
+              if (lastShownIdx in steps.indices) renderLanes(steps[lastShownIdx].lanes)
             }
             private fun renderLanes(lanes: List<Pair<String, Boolean>>) {
               val box = v.findViewById<LinearLayout>(R.id.lanes_container); anims.forEach { it.cancel() }; anims.clear(); box.removeAllViews()
               val list = if (lanes.isNotEmpty()) lanes else listOf("靠左" to false, "直行" to true, "靠右" to false)
+              val hDp = (p.height / resources.displayMetrics.density).coerceAtLeast(120f); val scale = (hDp / 216f).coerceIn(0.55f, 1.85f)
               list.forEachIndexed { idx, (label, valid) ->
-                val tv = TextView(this).apply { text = "${idx + 1} $label"; gravity = Gravity.CENTER; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(3, 0, 3, 0) }; if (valid) { setBackgroundColor(Color.parseColor("#10B981")); setTextColor(Color.WHITE) } else { setBackgroundColor(Color.parseColor("#1E293B")); setTextColor(Color.parseColor("#94A3B8")) } }
+                val tv = TextView(this).apply { text = "${idx + 1} $label"; gravity = Gravity.CENTER; textSize = (14f * scale).coerceIn(9f, 22f); typeface = Typeface.DEFAULT_BOLD; singleLine = true; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(3, 0, 3, 0) }; if (valid) { setBackgroundColor(Color.parseColor("#10B981")); setTextColor(Color.WHITE) } else { setBackgroundColor(Color.parseColor("#1E293B")); setTextColor(Color.parseColor("#94A3B8")) } }
                 box.addView(tv); if (valid) anims.add(ObjectAnimator.ofFloat(tv, "alpha", 1f, 0.25f).apply { duration = pulseMs; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start() })
               }
             }
@@ -84,14 +107,14 @@ jobs:
               v.findViewById<TextView>(R.id.tv_sign_main).text = s.name.ifBlank { dir }
               v.findViewById<TextView>(R.id.tv_sign_sub).text = if (s.lanes.isNotEmpty()) "前方 ${s.lanes.size} 線道・請依呼吸燈切換" else "前方路口：$dir"
               v.findViewById<TextView>(R.id.tv_distance).text = if (distM != null) "距路口 ${distM}m（觸發≤${maxDist}m）" else "已載入 ${steps.size} 個轉彎點"
-              v.findViewById<TextView>(R.id.tv_advice).text = dir; renderLanes(s.lanes); v.visibility = View.VISIBLE
+              v.findViewById<TextView>(R.id.tv_advice).text = dir; renderLanes(s.lanes); applyAdaptiveLayout(); v.visibility = View.VISIBLE
             }
             private fun reroute(loc: Location) {
               val dLat = destLat ?: return; val dLon = destLon ?: return; isRerouting = true; lastRerouteMs = System.currentTimeMillis()
               Handler(Looper.getMainLooper()).post { v.findViewById<TextView>(R.id.tv_distance).text = "偵測偏離，重新規劃中..." }
               thread {
                 try {
-                  val c = (URL("https://router.project-osrm.org/route/v1/driving/${loc.longitude},${loc.latitude};$dLon,$dLat?steps=true&overview=false").openConnection() as HttpURLConnection).apply { setRequestProperty("User-Agent", "JunctionOverlayApp/4.0") }
+                  val c = (URL("https://router.project-osrm.org/route/v1/driving/${loc.longitude},${loc.latitude};$dLon,$dLat?steps=true&overview=false").openConnection() as HttpURLConnection).apply { setRequestProperty("User-Agent", "JunctionOverlayApp/5.0") }
                   val arr = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("routes").getJSONObject(0).getJSONArray("legs").getJSONObject(0).getJSONArray("steps")
                   val list = mutableListOf<Step>()
                   for (i in 0 until arr.length()) {
@@ -115,12 +138,22 @@ jobs:
             override fun onCreate() {
               super.onCreate()
               getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("j_ch", "3D 路牌懸浮窗", NotificationManager.IMPORTANCE_LOW))
-              startForeground(1, NotificationCompat.Builder(this, "j_ch").setContentTitle("OSRM 路牌 GPS 偵測中").setContentText("偏離>250m自動重算(冷卻30s)").setSmallIcon(android.R.drawable.ic_menu_compass).build())
+              startForeground(1, NotificationCompat.Builder(this, "j_ch").setContentTitle("OSRM 路牌 GPS 偵測中").setContentText("拉右下角◢可縮放・偏離>250m重算").setSmallIcon(android.R.drawable.ic_menu_compass).build())
               wm = getSystemService(WINDOW_SERVICE) as WindowManager; lm = getSystemService(LOCATION_SERVICE) as LocationManager; v = LayoutInflater.from(this).inflate(R.layout.overlay_junction_216, null)
-              p = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = 420 }
+              val maxW = resources.displayMetrics.widthPixels
+              p = WindowManager.LayoutParams(maxW, dp(216), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = 420 }
               v.findViewById<TextView>(R.id.btn_close).setOnClickListener { v.visibility = View.GONE }
               v.findViewById<TextView>(R.id.btn_settings).setOnClickListener { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
               var iy = 0; var ty = 0f; v.setOnTouchListener { _, ev -> when (ev.action) { MotionEvent.ACTION_DOWN -> { iy = p.y; ty = ev.rawY; true }; MotionEvent.ACTION_MOVE -> { p.y = (iy + (ev.rawY - ty).toInt()).coerceAtLeast(0); wm.updateViewLayout(v, p); getSharedPreferences("j_cfg", MODE_PRIVATE).edit().putInt("y", p.y).apply(); true }; else -> false } }
+              var sw = 0; var sh = 0; var rx0 = 0f; var ry0 = 0f
+              v.findViewById<TextView>(R.id.btn_resize).setOnTouchListener { _, ev ->
+                when (ev.action) {
+                  MotionEvent.ACTION_DOWN -> { sw = p.width; sh = p.height; rx0 = ev.rawX; ry0 = ev.rawY; true }
+                  MotionEvent.ACTION_MOVE -> { p.width = (sw + ((ev.rawX - rx0) * 2).toInt()).coerceIn(dp(240), resources.displayMetrics.widthPixels); p.height = (sh + (ev.rawY - ry0).toInt()).coerceIn(dp(120), dp(460)); wm.updateViewLayout(v, p); applyAdaptiveLayout(); true }
+                  MotionEvent.ACTION_UP -> { getSharedPreferences("j_cfg", MODE_PRIVATE).edit().putInt("w", p.width).putInt("h", p.height).apply(); true }
+                  else -> false
+                }
+              }
               wm.addView(v, p); applyCfg(); v.visibility = View.GONE; registerReceiver(rx, IntentFilter(CFG).apply { addAction(ROUTE) }, Context.RECEIVER_NOT_EXPORTED)
               try { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 5f, this) } catch (_: SecurityException) {}
             }
@@ -145,7 +178,7 @@ jobs:
                   val (dLat, dLon) = coords!!; JunctionOverlayService.destLat = dLat; JunctionOverlayService.destLon = dLon
                   val lm = getSystemService(LOCATION_SERVICE) as LocationManager; val loc = try { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (_: SecurityException) { null }
                   if (loc == null) { runOnUiThread { statusTv.text = "取得座標($dLat,$dLon)，無目前GPS" }; return@thread }
-                  val c = (URL("https://router.project-osrm.org/route/v1/driving/${loc.longitude},${loc.latitude};$dLon,$dLat?steps=true&overview=false").openConnection() as HttpURLConnection).apply { setRequestProperty("User-Agent", "JunctionOverlayApp/4.0") }
+                  val c = (URL("https://router.project-osrm.org/route/v1/driving/${loc.longitude},${loc.latitude};$dLon,$dLat?steps=true&overview=false").openConnection() as HttpURLConnection).apply { setRequestProperty("User-Agent", "JunctionOverlayApp/5.0") }
                   val arr = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("routes").getJSONObject(0).getJSONArray("legs").getJSONObject(0).getJSONArray("steps"); val list = mutableListOf<JunctionOverlayService.Step>()
                   for (i in 0 until arr.length()) { val st = arr.getJSONObject(i); val m = st.getJSONObject("maneuver"); val l = m.getJSONArray("location"); val lanes = mutableListOf<Pair<String, Boolean>>(); val ln = st.optJSONArray("intersections")?.optJSONObject(0)?.optJSONArray("lanes"); if (ln != null) for (j in 0 until ln.length()) { val o = ln.getJSONObject(j); val ind = o.optJSONArray("indications")?.optString(0) ?: "straight"; lanes.add((when (ind) { "left" -> "左"; "slight left" -> "偏左"; "right" -> "右"; "slight right" -> "偏右"; else -> "直" }) to o.optBoolean("valid", false)) }; list.add(JunctionOverlayService.Step(l.getDouble(1), l.getDouble(0), st.optString("name", ""), m.optString("modifier", ""), lanes)) }
                   JunctionOverlayService.steps = list
@@ -162,7 +195,7 @@ jobs:
               root.addView(Button(this).apply { text = "4. 停止服務"; setOnClickListener { stopService(Intent(context, JunctionOverlayService::class.java)) } })
               root.addView(etDest); root.addView(statusTv); root.addView(Button(this).apply { text = "解析連結並規劃 OSRM 路線"; setOnClickListener { resolveAndRoute(etDest.text.toString().trim(), statusTv) } })
               fun addSlider(label: String, key: String, def: Int, max: Int, min: Int = 0, unit: String = "") { val cur = sp.getInt(key, def); val tv = TextView(this).apply { text = "$label: $cur$unit"; textSize = 15f; setPadding(0, 20, 0, 4) }; root.addView(tv); root.addView(SeekBar(this).apply { this.max = max - min; progress = (cur - min).coerceIn(0, this.max); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar?, pr: Int, f: Boolean) { val v = pr + min; tv.text = "$label: $v$unit"; sp.edit().putInt(key, v).apply(); notifyCfg() }; override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) {} }) }) }
-              addSlider("提前觸發距離", "dist", 1500, 3000, 200, " 公尺"); addSlider("垂直位置 Y", "y", 420, 1200, 0, " px"); addSlider("整體透明度", "alpha", 95, 100, 30, "%"); addSlider("主標字體大小", "size", 26, 38, 18, " sp"); addSlider("閃動週期", "pulse", 650, 1500, 250, " ms")
+              addSlider("提前觸發距離", "dist", 1500, 3000, 200, " 公尺"); addSlider("垂直位置 Y", "y", 420, 1200, 0, " px"); addSlider("整體透明度", "alpha", 95, 100, 30, "%"); addSlider("主標基準字體", "size", 26, 38, 18, " sp"); addSlider("閃動週期", "pulse", 650, 1500, 250, " ms")
               setContentView(ScrollView(this).apply { addView(root) })
               if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") { val shared = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty(); etDest.setText(shared); resolveAndRoute(shared, statusTv) }
             }
