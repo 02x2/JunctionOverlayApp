@@ -1,4 +1,4 @@
-name: Build Junction Overlay APK (Share+OSRM+Reroute+Resize)
+name: Build Junction Overlay APK (FixedSign+FreeDrag)
 on:
   push:
     branches: [ "main" ]
@@ -17,6 +17,7 @@ jobs:
         run: |
           mkdir -p app/src/main/res/layout app/src/main/java/com/example/junctionoverlay
           echo "android.useAndroidX=true" > gradle.properties
+          keytool -genkeypair -v -keystore app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -startdate "2026/01/01 00:00:00" -dname "CN=Android Debug,O=Android,C=US"
           cat << 'EOF' > settings.gradle.kts
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
@@ -27,7 +28,14 @@ jobs:
           EOF
           cat << 'EOF' > app/build.gradle.kts
           plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
-          android { namespace = "com.example.junctionoverlay"; compileSdk = 34; defaultConfig { applicationId = "com.example.junctionoverlay"; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "5.0" }; compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = "17" } }
+          android {
+            namespace = "com.example.junctionoverlay"; compileSdk = 34
+            defaultConfig { applicationId = "com.example.junctionoverlay"; minSdk = 26; targetSdk = 34; versionCode = 6; versionName = "6.0" }
+            signingConfigs { getByName("debug") { storeFile = file("debug.keystore"); storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android" } }
+            buildTypes { getByName("debug") { signingConfig = signingConfigs.getByName("debug") } }
+            compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+            kotlinOptions { jvmTarget = "17" }
+          }
           dependencies { implementation("androidx.core:core-ktx:1.13.1"); implementation("androidx.appcompat:appcompat:1.7.0") }
           EOF
           cat << 'EOF' > app/src/main/AndroidManifest.xml
@@ -66,13 +74,11 @@ jobs:
             data class Step(val lat: Double, val lon: Double, val name: String, val mod: String, val lanes: List<Pair<String, Boolean>>)
             companion object { const val CFG = "j_cfg_upd"; const val ROUTE = "j_route_set"; var steps = listOf<Step>(); var curIdx = 0; var destLat: Double? = null; var destLon: Double? = null }
             private lateinit var wm: WindowManager; private lateinit var v: View; private lateinit var lm: LocationManager; private lateinit var p: WindowManager.LayoutParams
-            private val anims = mutableListOf<ObjectAnimator>(); private var pulseMs = 650L; private var maxDist = 1500; private var lastShownIdx = -1; private var minDistToStep = Int.MAX_VALUE; private var lastRerouteMs = 0L; private var isRerouting = false
-            private var baseSignSp = 26f
+            private val anims = mutableListOf<ObjectAnimator>(); private var pulseMs = 650L; private var maxDist = 1500; private var lastShownIdx = -1; private var minDistToStep = Int.MAX_VALUE; private var lastRerouteMs = 0L; private var isRerouting = false; private var baseSignSp = 26f
             private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
             private val rx = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { if (i?.action == CFG) applyCfg() else if (i?.action == ROUTE) { curIdx = 0; lastShownIdx = -1; minDistToStep = Int.MAX_VALUE; applyCfg(); updateUi(null, steps.firstOrNull()) } } }
             private fun applyAdaptiveLayout() {
-              val hDp = (p.height / resources.displayMetrics.density).coerceAtLeast(120f)
-              val scale = (hDp / 216f).coerceIn(0.55f, 1.85f)
+              val hDp = (p.height / resources.displayMetrics.density).coerceAtLeast(120f); val scale = (hDp / 216f).coerceIn(0.55f, 1.85f)
               v.findViewById<TextView>(R.id.tv_sign_main).setTextSize(TypedValue.COMPLEX_UNIT_SP, (baseSignSp * scale).coerceIn(13f, 44f))
               v.findViewById<TextView>(R.id.tv_sign_sub).setTextSize(TypedValue.COMPLEX_UNIT_SP, (15f * scale).coerceIn(10f, 26f))
               v.findViewById<TextView>(R.id.tv_distance).setTextSize(TypedValue.COMPLEX_UNIT_SP, (13f * scale).coerceIn(9f, 20f))
@@ -81,16 +87,12 @@ jobs:
               for (i in 0 until box.childCount) (box.getChildAt(i) as? TextView)?.setTextSize(TypedValue.COMPLEX_UNIT_SP, (14f * scale).coerceIn(9f, 22f))
             }
             private fun applyCfg() {
-              val sp = getSharedPreferences("j_cfg", MODE_PRIVATE)
-              val maxW = resources.displayMetrics.widthPixels
-              p.width = sp.getInt("w", maxW).coerceIn(dp(240), maxW)
-              p.height = sp.getInt("h", dp(216)).coerceIn(dp(120), dp(460))
-              p.y = sp.getInt("y", 420); wm.updateViewLayout(v, p)
-              v.alpha = (sp.getInt("alpha", 95) / 100f).coerceIn(0.3f, 1f)
-              baseSignSp = sp.getInt("size", 26).toFloat()
-              pulseMs = sp.getInt("pulse", 650).toLong(); maxDist = sp.getInt("dist", 1500)
-              applyAdaptiveLayout()
-              if (lastShownIdx in steps.indices) renderLanes(steps[lastShownIdx].lanes)
+              val sp = getSharedPreferences("j_cfg", MODE_PRIVATE); val maxW = resources.displayMetrics.widthPixels; val maxH = resources.displayMetrics.heightPixels
+              p.width = sp.getInt("w", maxW).coerceIn(dp(240), maxW); p.height = sp.getInt("h", dp(216)).coerceIn(dp(120), dp(460))
+              p.x = sp.getInt("x", 0).coerceIn(0, (maxW - p.width).coerceAtLeast(0)); p.y = sp.getInt("y", 420).coerceIn(0, (maxH - p.height).coerceAtLeast(0))
+              wm.updateViewLayout(v, p); v.alpha = (sp.getInt("alpha", 95) / 100f).coerceIn(0.3f, 1f)
+              baseSignSp = sp.getInt("size", 26).toFloat(); pulseMs = sp.getInt("pulse", 650).toLong(); maxDist = sp.getInt("dist", 1500)
+              applyAdaptiveLayout(); if (lastShownIdx in steps.indices) renderLanes(steps[lastShownIdx].lanes)
             }
             private fun renderLanes(lanes: List<Pair<String, Boolean>>) {
               val box = v.findViewById<LinearLayout>(R.id.lanes_container); anims.forEach { it.cancel() }; anims.clear(); box.removeAllViews()
@@ -114,15 +116,9 @@ jobs:
               Handler(Looper.getMainLooper()).post { v.findViewById<TextView>(R.id.tv_distance).text = "偵測偏離，重新規劃中..." }
               thread {
                 try {
-                  val c = (URL("https://router.project-osrm.org/route/v1/driving/${loc.longitude},${loc.latitude};$dLon,$dLat?steps=true&overview=false").openConnection() as HttpURLConnection).apply { setRequestProperty("User-Agent", "JunctionOverlayApp/5.0") }
-                  val arr = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("routes").getJSONObject(0).getJSONArray("legs").getJSONObject(0).getJSONArray("steps")
-                  val list = mutableListOf<Step>()
-                  for (i in 0 until arr.length()) {
-                    val st = arr.getJSONObject(i); val m = st.getJSONObject("maneuver"); val l = m.getJSONArray("location"); val lanes = mutableListOf<Pair<String, Boolean>>()
-                    val ln = st.optJSONArray("intersections")?.optJSONObject(0)?.optJSONArray("lanes")
-                    if (ln != null) for (j in 0 until ln.length()) { val o = ln.getJSONObject(j); val ind = o.optJSONArray("indications")?.optString(0) ?: "straight"; lanes.add((when (ind) { "left" -> "左"; "slight left" -> "偏左"; "right" -> "右"; "slight right" -> "偏右"; else -> "直" }) to o.optBoolean("valid", false)) }
-                    list.add(Step(l.getDouble(1), l.getDouble(0), st.optString("name", ""), m.optString("modifier", ""), lanes))
-                  }
+                  val c = (URL("https://router.project-osrm.org/route/v1/driving/${loc.longitude},${loc.latitude};$dLon,$dLat?steps=true&overview=false").openConnection() as HttpURLConnection).apply { setRequestProperty("User-Agent", "JunctionOverlayApp/6.0") }
+                  val arr = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("routes").getJSONObject(0).getJSONArray("legs").getJSONObject(0).getJSONArray("steps"); val list = mutableListOf<Step>()
+                  for (i in 0 until arr.length()) { val st = arr.getJSONObject(i); val m = st.getJSONObject("maneuver"); val l = m.getJSONArray("location"); val lanes = mutableListOf<Pair<String, Boolean>>(); val ln = st.optJSONArray("intersections")?.optJSONObject(0)?.optJSONArray("lanes"); if (ln != null) for (j in 0 until ln.length()) { val o = ln.getJSONObject(j); val ind = o.optJSONArray("indications")?.optString(0) ?: "straight"; lanes.add((when (ind) { "left" -> "左"; "slight left" -> "偏左"; "right" -> "右"; "slight right" -> "偏右"; else -> "直" }) to o.optBoolean("valid", false)) }; list.add(Step(l.getDouble(1), l.getDouble(0), st.optString("name", ""), m.optString("modifier", ""), lanes)) }
                   steps = list; curIdx = 0; lastShownIdx = -1; minDistToStep = Int.MAX_VALUE; Handler(Looper.getMainLooper()).post { updateUi(null, steps.firstOrNull()) }
                 } catch (_: Exception) {} finally { isRerouting = false }
               }
@@ -138,22 +134,16 @@ jobs:
             override fun onCreate() {
               super.onCreate()
               getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("j_ch", "3D 路牌懸浮窗", NotificationManager.IMPORTANCE_LOW))
-              startForeground(1, NotificationCompat.Builder(this, "j_ch").setContentTitle("OSRM 路牌 GPS 偵測中").setContentText("拉右下角◢可縮放・偏離>250m重算").setSmallIcon(android.R.drawable.ic_menu_compass).build())
+              startForeground(1, NotificationCompat.Builder(this, "j_ch").setContentTitle("OSRM 路牌 GPS 偵測中").setContentText("任意拖曳・拉右下角◢縮放・偏離重算").setSmallIcon(android.R.drawable.ic_menu_compass).build())
               wm = getSystemService(WINDOW_SERVICE) as WindowManager; lm = getSystemService(LOCATION_SERVICE) as LocationManager; v = LayoutInflater.from(this).inflate(R.layout.overlay_junction_216, null)
-              val maxW = resources.displayMetrics.widthPixels
-              p = WindowManager.LayoutParams(maxW, dp(216), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = 420 }
+              val maxW = resources.displayMetrics.widthPixels; val maxH = resources.displayMetrics.heightPixels
+              p = WindowManager.LayoutParams(maxW, dp(216), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; x = 0; y = 420 }
               v.findViewById<TextView>(R.id.btn_close).setOnClickListener { v.visibility = View.GONE }
               v.findViewById<TextView>(R.id.btn_settings).setOnClickListener { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-              var iy = 0; var ty = 0f; v.setOnTouchListener { _, ev -> when (ev.action) { MotionEvent.ACTION_DOWN -> { iy = p.y; ty = ev.rawY; true }; MotionEvent.ACTION_MOVE -> { p.y = (iy + (ev.rawY - ty).toInt()).coerceAtLeast(0); wm.updateViewLayout(v, p); getSharedPreferences("j_cfg", MODE_PRIVATE).edit().putInt("y", p.y).apply(); true }; else -> false } }
+              var ix = 0; var iy = 0; var tx = 0f; var ty = 0f
+              v.setOnTouchListener { _, ev -> when (ev.action) { MotionEvent.ACTION_DOWN -> { ix = p.x; iy = p.y; tx = ev.rawX; ty = ev.rawY; true }; MotionEvent.ACTION_MOVE -> { p.x = (ix + (ev.rawX - tx).toInt()).coerceIn(0, (maxW - p.width).coerceAtLeast(0)); p.y = (iy + (ev.rawY - ty).toInt()).coerceIn(0, (maxH - p.height).coerceAtLeast(0)); wm.updateViewLayout(v, p); true }; MotionEvent.ACTION_UP -> { getSharedPreferences("j_cfg", MODE_PRIVATE).edit().putInt("x", p.x).putInt("y", p.y).apply(); true }; else -> false } }
               var sw = 0; var sh = 0; var rx0 = 0f; var ry0 = 0f
-              v.findViewById<TextView>(R.id.btn_resize).setOnTouchListener { _, ev ->
-                when (ev.action) {
-                  MotionEvent.ACTION_DOWN -> { sw = p.width; sh = p.height; rx0 = ev.rawX; ry0 = ev.rawY; true }
-                  MotionEvent.ACTION_MOVE -> { p.width = (sw + ((ev.rawX - rx0) * 2).toInt()).coerceIn(dp(240), resources.displayMetrics.widthPixels); p.height = (sh + (ev.rawY - ry0).toInt()).coerceIn(dp(120), dp(460)); wm.updateViewLayout(v, p); applyAdaptiveLayout(); true }
-                  MotionEvent.ACTION_UP -> { getSharedPreferences("j_cfg", MODE_PRIVATE).edit().putInt("w", p.width).putInt("h", p.height).apply(); true }
-                  else -> false
-                }
-              }
+              v.findViewById<TextView>(R.id.btn_resize).setOnTouchListener { _, ev -> when (ev.action) { MotionEvent.ACTION_DOWN -> { sw = p.width; sh = p.height; rx0 = ev.rawX; ry0 = ev.rawY; true }; MotionEvent.ACTION_MOVE -> { p.width = (sw + (ev.rawX - rx0).toInt()).coerceIn(dp(240), (maxW - p.x).coerceAtLeast(dp(240))); p.height = (sh + (ev.rawY - ry0).toInt()).coerceIn(dp(120), dp(460)); wm.updateViewLayout(v, p); applyAdaptiveLayout(); true }; MotionEvent.ACTION_UP -> { getSharedPreferences("j_cfg", MODE_PRIVATE).edit().putInt("w", p.width).putInt("h", p.height).apply(); true }; else -> false } }
               wm.addView(v, p); applyCfg(); v.visibility = View.GONE; registerReceiver(rx, IntentFilter(CFG).apply { addAction(ROUTE) }, Context.RECEIVER_NOT_EXPORTED)
               try { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 5f, this) } catch (_: SecurityException) {}
             }
@@ -178,7 +168,7 @@ jobs:
                   val (dLat, dLon) = coords!!; JunctionOverlayService.destLat = dLat; JunctionOverlayService.destLon = dLon
                   val lm = getSystemService(LOCATION_SERVICE) as LocationManager; val loc = try { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (_: SecurityException) { null }
                   if (loc == null) { runOnUiThread { statusTv.text = "取得座標($dLat,$dLon)，無目前GPS" }; return@thread }
-                  val c = (URL("https://router.project-osrm.org/route/v1/driving/${loc.longitude},${loc.latitude};$dLon,$dLat?steps=true&overview=false").openConnection() as HttpURLConnection).apply { setRequestProperty("User-Agent", "JunctionOverlayApp/5.0") }
+                  val c = (URL("https://router.project-osrm.org/route/v1/driving/${loc.longitude},${loc.latitude};$dLon,$dLat?steps=true&overview=false").openConnection() as HttpURLConnection).apply { setRequestProperty("User-Agent", "JunctionOverlayApp/6.0") }
                   val arr = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("routes").getJSONObject(0).getJSONArray("legs").getJSONObject(0).getJSONArray("steps"); val list = mutableListOf<JunctionOverlayService.Step>()
                   for (i in 0 until arr.length()) { val st = arr.getJSONObject(i); val m = st.getJSONObject("maneuver"); val l = m.getJSONArray("location"); val lanes = mutableListOf<Pair<String, Boolean>>(); val ln = st.optJSONArray("intersections")?.optJSONObject(0)?.optJSONArray("lanes"); if (ln != null) for (j in 0 until ln.length()) { val o = ln.getJSONObject(j); val ind = o.optJSONArray("indications")?.optString(0) ?: "straight"; lanes.add((when (ind) { "left" -> "左"; "slight left" -> "偏左"; "right" -> "右"; "slight right" -> "偏右"; else -> "直" }) to o.optBoolean("valid", false)) }; list.add(JunctionOverlayService.Step(l.getDouble(1), l.getDouble(0), st.optString("name", ""), m.optString("modifier", ""), lanes)) }
                   JunctionOverlayService.steps = list
@@ -195,7 +185,7 @@ jobs:
               root.addView(Button(this).apply { text = "4. 停止服務"; setOnClickListener { stopService(Intent(context, JunctionOverlayService::class.java)) } })
               root.addView(etDest); root.addView(statusTv); root.addView(Button(this).apply { text = "解析連結並規劃 OSRM 路線"; setOnClickListener { resolveAndRoute(etDest.text.toString().trim(), statusTv) } })
               fun addSlider(label: String, key: String, def: Int, max: Int, min: Int = 0, unit: String = "") { val cur = sp.getInt(key, def); val tv = TextView(this).apply { text = "$label: $cur$unit"; textSize = 15f; setPadding(0, 20, 0, 4) }; root.addView(tv); root.addView(SeekBar(this).apply { this.max = max - min; progress = (cur - min).coerceIn(0, this.max); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar?, pr: Int, f: Boolean) { val v = pr + min; tv.text = "$label: $v$unit"; sp.edit().putInt(key, v).apply(); notifyCfg() }; override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) {} }) }) }
-              addSlider("提前觸發距離", "dist", 1500, 3000, 200, " 公尺"); addSlider("垂直位置 Y", "y", 420, 1200, 0, " px"); addSlider("整體透明度", "alpha", 95, 100, 30, "%"); addSlider("主標基準字體", "size", 26, 38, 18, " sp"); addSlider("閃動週期", "pulse", 650, 1500, 250, " ms")
+              addSlider("提前觸發距離", "dist", 1500, 3000, 200, " 公尺"); addSlider("整體透明度", "alpha", 95, 100, 30, "%"); addSlider("主標基準字體", "size", 26, 38, 18, " sp"); addSlider("閃動週期", "pulse", 650, 1500, 250, " ms")
               setContentView(ScrollView(this).apply { addView(root) })
               if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") { val shared = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty(); etDest.setText(shared); resolveAndRoute(shared, statusTv) }
             }
